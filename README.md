@@ -6,6 +6,8 @@
 
 > **非官方社群外掛**：本專案與 Bambu Lab 無隸屬關係，不含任何機密與原廠 profile 檔案。
 
+![Code-to-CAD 閉合成品、4 件爆炸圖與免支撐熱床擺盤](./assets/spiral_sphere_preview.png)
+
 ## 安裝與啟用
 
 先裝好 [uv](https://docs.astral.sh/uv/)（需有 `uvx`）、[Bambu Studio](https://bambulab.com/en/download/studio) 與 Python 3.10+：
@@ -32,6 +34,8 @@
    涵蓋機台同步（[printers.json](./skills/bambu-print-craft/profiles/printers.json) 預設 `h2d`，可切換 `h2s` / `h2c` / `p1s` / `x1c` / `a1` / `a1_mini`）、幾何與公差檢查（[dfam_and_tolerances.md](./skills/bambu-print-craft/references/dfam_and_tolerances.md)）、`.3mf` 局部調整規則（[slicing_and_3mf_audit.md](./skills/bambu-print-craft/references/slicing_and_3mf_audit.md)）及止損試印。送印前會強制停下等你確認，沒有點頭絕不動手。
 3. **確定性檢查腳本（`scripts/`）**
    內建 `audit_stl.py`（水密性、`Z = 0` 貼地、熱床範圍）與 `audit_3mf.py`（純標準函式庫解包，攔截未切片、全域 Fuzzy Skin 與 PLA/PETG 混盤）。
+
+![切片前先透過程式碼驗證 0.30 mm 螺牙間隙、內部空腔與 XY 彈性卡扣](./assets/spiral_sphere_cutaway.png)
 
 ## 獨立指令用法
 

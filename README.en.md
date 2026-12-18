@@ -6,6 +6,8 @@ Send Code-CAD or `.stl` / `.3mf` models from Antigravity through deterministic m
 
 > **Unofficial community plugin.** Not affiliated with Bambu Lab. Ships zero credentials and no proprietary profiles.
 
+![Code-to-CAD closed assembly, exploded view, and support-free build plate](./assets/spiral_sphere_preview.png)
+
 ## Install & Enable
 
 Make sure [uv](https://docs.astral.sh/uv/) (`uvx`), [Bambu Studio](https://bambulab.com/en/download/studio), and Python 3.10+ are installed:
@@ -32,6 +34,8 @@ Make sure [uv](https://docs.astral.sh/uv/) (`uvx`), [Bambu Studio](https://bambu
    Covers hardware intake ([printers.json](./skills/bambu-print-craft/profiles/printers.json) defaults to `h2d`, switchable to `h2s`, `h2c`, `p1s`, `x1c`, `a1`, `a1_mini`), DfAM clearances ([dfam_and_tolerances.md](./skills/bambu-print-craft/references/dfam_and_tolerances.md)), `.3mf` modifier rules ([slicing_and_3mf_audit.md](./skills/bambu-print-craft/references/slicing_and_3mf_audit.md)), and stop-loss test cuts. Always stops for explicit human confirmation before printing.
 3. **Deterministic Audit Scripts (`scripts/`)**
    Provides `audit_stl.py` (watertightness, `Z = 0` seating, envelope fit) and `audit_3mf.py` (stdlib `.3mf` unpacker catching unsliced files, global fuzzy skin, and PLA/PETG mixing).
+
+![Code-CAD cutaway verifying 0.30 mm thread clearance, internal cavity, and XY snap-locks before slicing](./assets/spiral_sphere_cutaway.png)
 
 ## Standalone CLI
 
