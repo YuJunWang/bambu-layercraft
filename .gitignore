@@ -1,0 +1,14 @@
+.env
+*.env
+mcp_config.local.json
+printers.local.json
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc
+scratch/
+tmp/
+*draft*.md
+*.gcode.3mf
+.DS_Store
+Thumbs.db

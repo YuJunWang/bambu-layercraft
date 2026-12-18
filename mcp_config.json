@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "bambu-print-craft-studio": {
+      "command": "uvx",
+      "args": ["unofficial-bambu-mcp"]
+    }
+  }
+}

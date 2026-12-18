@@ -1,0 +1,64 @@
+{
+  "default_printer": "h2d",
+  "printers": {
+    "h2d": {
+      "display_name": "Bambu Lab H2D",
+      "build_volume_mm": [325, 320, 325],
+      "dual_nozzle": true,
+      "dual_nozzle_shared_mm": [300, 320, 320],
+      "default_nozzle_mm": 0.4,
+      "min_dual_wall_mm": 0.88,
+      "ams_supported": true,
+      "notes": "325x320x325 mm single-nozzle envelope; 300x320x320 mm dual-nozzle shared area."
+    },
+    "h2s": {
+      "display_name": "Bambu Lab H2S",
+      "build_volume_mm": [340, 320, 340],
+      "dual_nozzle": false,
+      "default_nozzle_mm": 0.4,
+      "min_dual_wall_mm": 0.88,
+      "ams_supported": true
+    },
+    "h2c": {
+      "display_name": "Bambu Lab H2C",
+      "build_volume_mm": [325, 320, 325],
+      "dual_nozzle": true,
+      "dual_nozzle_shared_mm": [300, 320, 320],
+      "default_nozzle_mm": 0.4,
+      "min_dual_wall_mm": 0.88,
+      "ams_supported": true
+    },
+    "x1c": {
+      "display_name": "Bambu Lab X1 Carbon",
+      "build_volume_mm": [256, 256, 256],
+      "dual_nozzle": false,
+      "default_nozzle_mm": 0.4,
+      "min_dual_wall_mm": 0.88,
+      "ams_supported": true
+    },
+    "p1s": {
+      "display_name": "Bambu Lab P1S",
+      "build_volume_mm": [256, 256, 256],
+      "dual_nozzle": false,
+      "default_nozzle_mm": 0.4,
+      "min_dual_wall_mm": 0.88,
+      "ams_supported": true
+    },
+    "a1": {
+      "display_name": "Bambu Lab A1",
+      "build_volume_mm": [256, 256, 256],
+      "dual_nozzle": false,
+      "default_nozzle_mm": 0.4,
+      "min_dual_wall_mm": 0.88,
+      "ams_supported": true
+    },
+    "a1_mini": {
+      "display_name": "Bambu Lab A1 mini",
+      "build_volume_mm": [180, 180, 180],
+      "dual_nozzle": false,
+      "default_nozzle_mm": 0.4,
+      "min_dual_wall_mm": 0.88,
+      "ams_supported": true
+    }
+  }
+}

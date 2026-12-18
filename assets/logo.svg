@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <!-- Stylized 3D printer nozzle printing an isometric cube, high-contrast on light & dark themes -->
+  <rect x="16" y="16" width="96" height="96" rx="22" fill="#0F172A" stroke="#00AE42" stroke-width="4"/>
+  <!-- Extruder nozzle -->
+  <path d="M52 26H76V40L67 51H61L52 40V26Z" fill="#E2E8F0"/>
+  <path d="M61 51H67L65.2 57H62.8L61 51Z" fill="#00AE42"/>
+  <!-- Filament bead / print path -->
+  <circle cx="64" cy="62" r="2.6" fill="#38BDF8"/>
+  <!-- Isometric printed cube -->
+  <polygon points="64,66 94,81 64,96 34,81" fill="#00AE42"/>
+  <polygon points="34,81 64,96 64,108 34,93" fill="#059669"/>
+  <polygon points="94,81 64,96 64,108 94,93" fill="#047857"/>
+  <!-- Layer lines -->
+  <path d="M38 86L64 99L90 86" stroke="#A7F3D0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
