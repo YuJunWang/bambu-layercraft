@@ -33,7 +33,7 @@
 2. **6 階段列印 SOP（[SKILL.md](./skills/bambu-print-craft/SKILL.md)）**
    涵蓋機台同步（[printers.json](./skills/bambu-print-craft/profiles/printers.json) 預設 `h2d`，可切換 `h2s` / `h2c` / `p1s` / `x1c` / `a1` / `a1_mini`）、幾何與公差檢查（[dfam_and_tolerances.md](./skills/bambu-print-craft/references/dfam_and_tolerances.md)）、`.3mf` 局部調整規則（[slicing_and_3mf_audit.md](./skills/bambu-print-craft/references/slicing_and_3mf_audit.md)）及止損試印。送印前會強制停下等你確認，沒有點頭絕不動手。
 3. **確定性檢查腳本（`scripts/`）**
-   內建 `audit_stl.py`（水密性、`Z = 0` 貼地、熱床範圍）與 `audit_3mf.py`（純標準函式庫解包，攔截未切片、全域 Fuzzy Skin 與 PLA/PETG 混盤）。
+   內建 `audit_stl.py`（水密性、獨立件數、熱床接觸面積、`Z = 0` 貼地、熱床範圍）、`audit_3mf.py`（排除 `modifier_part` 計算真實尺寸、統計 `paint_fuzzy_skin` 面數與攔截混盤），以及 `audit_gcode.py`（檢查關鍵 Z 層擠出、橋接角度與局部 Fuzzy Skin 層段）。
 
 ![切片前先透過程式碼驗證 0.30 mm 螺牙間隙、內部空腔與 XY 彈性卡扣](./assets/spiral_sphere_cutaway.png)
 
@@ -44,6 +44,7 @@ Windows 用 `python`，macOS / Linux 請改用 `python3`：
 ```powershell
 python skills/bambu-print-craft/scripts/audit_stl.py --printer h2d path/to/part.stl
 python skills/bambu-print-craft/scripts/audit_3mf.py --printer h2d path/to/plate.3mf
+python skills/bambu-print-craft/scripts/audit_gcode.py --check-z 9.0,21.6 path/to/plate-sliced.3mf
 ```
 
 ## 授權

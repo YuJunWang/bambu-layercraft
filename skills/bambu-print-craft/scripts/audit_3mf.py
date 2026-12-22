@@ -11,6 +11,8 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+NON_NORMAL_SUBTYPES = {"modifier_part", "negative_part", "support_blocker", "support_enforcer"}
+
 
 def load_printer_profile(printer_id: str | None) -> tuple[str, dict[str, Any]]:
     profiles_path = Path(__file__).resolve().parent.parent / "profiles" / "printers.json"
@@ -60,6 +62,7 @@ def parse_model_objects(xml_bytes: bytes) -> tuple[dict[str, dict[str, Any]], li
             name = elem.attrib.get("name", "")
             pts: list[tuple[float, float, float]] = []
             components: list[dict[str, Any]] = []
+            fuzzy_tris = 0
             for child in elem.iter():
                 ctag = strip_ns(child.tag)
                 if ctag == "vertex":
@@ -68,6 +71,9 @@ def parse_model_objects(xml_bytes: bytes) -> tuple[dict[str, dict[str, Any]], li
                         float(child.attrib["y"]),
                         float(child.attrib["z"]),
                     ))
+                elif ctag == "triangle":
+                    if "paint_fuzzy_skin" in child.attrib and child.attrib["paint_fuzzy_skin"] not in ("", "0"):
+                        fuzzy_tris += 1
                 elif ctag == "component":
                     comp_path = None
                     for k, v in child.attrib.items():
@@ -78,7 +84,13 @@ def parse_model_objects(xml_bytes: bytes) -> tuple[dict[str, dict[str, Any]], li
                         "path": comp_path,
                         "transform": parse_transform(child.attrib.get("transform")),
                     })
-            objects[obj_id] = {"id": obj_id, "name": name, "vertices": pts, "components": components}
+            objects[obj_id] = {
+                "id": obj_id,
+                "name": name,
+                "vertices": pts,
+                "components": components,
+                "fuzzy_tris": fuzzy_tris,
+            }
         elif tag == "item":
             build_items.append({
                 "objectid": elem.attrib.get("objectid", ""),
@@ -88,27 +100,78 @@ def parse_model_objects(xml_bytes: bytes) -> tuple[dict[str, dict[str, Any]], li
     return objects, build_items
 
 
-def collect_points(
+def parse_model_settings(zf: zipfile.ZipFile) -> tuple[dict[str, dict[str, Any]], int]:
+    if "Metadata/model_settings.config" not in zf.namelist():
+        return {}, 0
+    try:
+        root = ET.fromstring(zf.read("Metadata/model_settings.config"))
+    except Exception:
+        return {}, 0
+
+    obj_settings: dict[str, dict[str, Any]] = {}
+    plate_count = 0
+
+    for elem in root:
+        tag = strip_ns(elem.tag)
+        if tag == "plate":
+            plate_count += 1
+        elif tag == "object":
+            oid = elem.attrib.get("id", "")
+            meta: dict[str, str] = {}
+            part_subtypes: dict[str, str] = {}
+            for child in elem:
+                ctag = strip_ns(child.tag)
+                if ctag == "metadata" and "key" in child.attrib and "value" in child.attrib:
+                    meta[child.attrib["key"]] = child.attrib["value"]
+                elif ctag == "part":
+                    pid = child.attrib.get("id", "")
+                    subtype = child.attrib.get("subtype", "normal_part")
+                    if pid:
+                        part_subtypes[pid] = subtype
+            fuzzy_overrides = {
+                k: meta[k]
+                for k in ("fuzzy_skin", "fuzzy_skin_point_distance", "fuzzy_skin_thickness")
+                if k in meta
+            }
+            obj_settings[oid] = {
+                "name": meta.get("name", ""),
+                "part_subtypes": part_subtypes,
+                "modifier_parts": sum(1 for st in part_subtypes.values() if st == "modifier_part"),
+                "excluded_part_ids": {pid for pid, st in part_subtypes.items() if st in NON_NORMAL_SUBTYPES},
+                "fuzzy_skin_overrides": fuzzy_overrides,
+            }
+
+    return obj_settings, plate_count
+
+
+def collect_object_geometry(
     model_path: str,
     obj_id: str,
     models_cache: dict[str, dict[str, dict[str, Any]]],
     zf: zipfile.ZipFile,
+    excluded_part_ids: set[str],
     depth: int = 0,
-) -> list[tuple[float, float, float]]:
+) -> tuple[list[tuple[float, float, float]], int]:
     if depth > 8 or model_path not in models_cache:
-        return []
+        return [], 0
     obj = models_cache[model_path].get(obj_id)
     if not obj:
-        return []
+        return [], 0
     pts = list(obj["vertices"])
+    fuzzy_tris = int(obj["fuzzy_tris"])
     for comp in obj["components"]:
+        if depth == 0 and comp["objectid"] in excluded_part_ids:
+            continue
         target_file = comp["path"] or model_path
         if target_file not in models_cache and target_file in zf.namelist():
             sub_objs, _ = parse_model_objects(zf.read(target_file))
             models_cache[target_file] = sub_objs
-        sub_pts = collect_points(target_file, comp["objectid"], models_cache, zf, depth + 1)
+        sub_pts, sub_fuzzy = collect_object_geometry(
+            target_file, comp["objectid"], models_cache, zf, set(), depth + 1
+        )
         pts.extend(apply_transform(sub_pts, comp["transform"]))
-    return pts
+        fuzzy_tris += sub_fuzzy
+    return pts, fuzzy_tris
 
 
 def bbox_stats(pts: list[tuple[float, float, float]]) -> dict[str, Any] | None:
@@ -211,23 +274,35 @@ def audit_3mf(path: Path, printer_id: str, profile: dict[str, Any]) -> dict[str,
             return {"file": str(path), "status": "FAIL", "errors": errors, "warnings": warnings}
 
         root_objs, build_items = parse_model_objects(zf.read(root_model))
+        obj_settings, plate_count = parse_model_settings(zf)
+        if gcode_entries and plate_count > len(gcode_entries):
+            warnings.append(
+                f"Partial multi-plate slice: {plate_count} plate(s) defined, {len(gcode_entries)} plate G-code file(s) present."
+            )
+
         models_cache: dict[str, dict[str, dict[str, Any]]] = {root_model: root_objs}
 
         inspected_objects: list[dict[str, Any]] = []
-        if build_items:
-            for idx, item in enumerate(build_items):
-                pts = collect_points(root_model, item["objectid"], models_cache, zf)
-                t_pts = apply_transform(pts, item["transform"])
-                stats = bbox_stats(t_pts)
-                obj_name = root_objs.get(item["objectid"], {}).get("name") or f"item_{idx}"
-                if stats:
-                    inspected_objects.append({"object_id": item["objectid"], "name": obj_name, **stats})
-        else:
-            for obj_id, obj in root_objs.items():
-                pts = collect_points(root_model, obj_id, models_cache, zf)
-                stats = bbox_stats(pts)
-                if stats:
-                    inspected_objects.append({"object_id": obj_id, "name": obj.get("name") or obj_id, **stats})
+        target_entries = build_items if build_items else [{"objectid": oid, "transform": None} for oid in root_objs]
+        for idx, item in enumerate(target_entries):
+            oid = item["objectid"]
+            oset = obj_settings.get(oid, {})
+            excluded_ids = oset.get("excluded_part_ids", set())
+            pts, fuzzy_tris = collect_object_geometry(root_model, oid, models_cache, zf, excluded_ids)
+            t_pts = apply_transform(pts, item["transform"])
+            stats = bbox_stats(t_pts)
+            obj_name = oset.get("name") or root_objs.get(oid, {}).get("name") or f"item_{idx}"
+            if stats:
+                entry: dict[str, Any] = {
+                    "object_id": oid,
+                    "name": obj_name,
+                    **stats,
+                    "modifier_parts": int(oset.get("modifier_parts", 0)),
+                    "painted_fuzzy_triangles": int(fuzzy_tris),
+                }
+                if oset.get("fuzzy_skin_overrides"):
+                    entry["fuzzy_skin_overrides"] = oset["fuzzy_skin_overrides"]
+                inspected_objects.append(entry)
 
         single_env = profile["build_volume_mm"]
         shared_env = profile.get("dual_nozzle_shared_mm")
@@ -243,6 +318,8 @@ def audit_3mf(path: Path, printer_id: str, profile: dict[str, Any]) -> dict[str,
                 )
 
         meta = extract_bambu_metadata(zf)
+        if plate_count:
+            meta["plate_count"] = plate_count
         ps = meta.get("project_settings", {})
 
         fuzzy = ps.get("fuzzy_skin")
@@ -266,6 +343,7 @@ def audit_3mf(path: Path, printer_id: str, profile: dict[str, Any]) -> dict[str,
         "status": status,
         "archive_type": archive_type,
         "gcode_plates": gcode_entries,
+        "plate_count": plate_count or len(gcode_entries),
         "object_count": len(inspected_objects),
         "objects": inspected_objects,
         "metadata": meta,
@@ -290,8 +368,14 @@ def main() -> int:
         for r in results:
             print(f"[{r['status']}] {r['file']} ({r.get('archive_type', 'unknown')}, printer={r.get('printer', '')})")
             for obj in r.get("objects", []):
+                extra = []
+                if obj.get("modifier_parts"):
+                    extra.append(f"mods={obj['modifier_parts']}")
+                if obj.get("painted_fuzzy_triangles"):
+                    extra.append(f"fuzzy_tris={obj['painted_fuzzy_triangles']}")
+                extra_s = (" | " + " | ".join(extra)) if extra else ""
                 print(
-                    f"  obj[{obj['object_id']}] {obj['name']}: dims={obj['dimensions_mm']} mm | z_min={obj['z_min_mm']} mm"
+                    f"  obj[{obj['object_id']}] {obj['name']}: dims={obj['dimensions_mm']} mm | z_min={obj['z_min_mm']} mm{extra_s}"
                 )
             ps = r.get("metadata", {}).get("project_settings", {})
             if ps:

@@ -3,16 +3,20 @@
   "printers": {
     "h2d": {
       "display_name": "Bambu Lab H2D",
+      "bed_size_mm": [350, 320],
+      "bed_center_xy_mm": [175, 160],
       "build_volume_mm": [325, 320, 325],
       "dual_nozzle": true,
       "dual_nozzle_shared_mm": [300, 320, 320],
       "default_nozzle_mm": 0.4,
       "min_dual_wall_mm": 0.88,
       "ams_supported": true,
-      "notes": "325x320x325 mm single-nozzle envelope; 300x320x320 mm dual-nozzle shared area."
+      "notes": "350x320 mm physical bed (center 175, 160); 325x320x325 mm single-nozzle envelope; 300x320x320 mm dual-nozzle shared area."
     },
     "h2s": {
       "display_name": "Bambu Lab H2S",
+      "bed_size_mm": [340, 320],
+      "bed_center_xy_mm": [170, 160],
       "build_volume_mm": [340, 320, 340],
       "dual_nozzle": false,
       "default_nozzle_mm": 0.4,
@@ -21,6 +25,8 @@
     },
     "h2c": {
       "display_name": "Bambu Lab H2C",
+      "bed_size_mm": [350, 320],
+      "bed_center_xy_mm": [175, 160],
       "build_volume_mm": [325, 320, 325],
       "dual_nozzle": true,
       "dual_nozzle_shared_mm": [300, 320, 320],
@@ -30,6 +36,8 @@
     },
     "x1c": {
       "display_name": "Bambu Lab X1 Carbon",
+      "bed_size_mm": [256, 256],
+      "bed_center_xy_mm": [128, 128],
       "build_volume_mm": [256, 256, 256],
       "dual_nozzle": false,
       "default_nozzle_mm": 0.4,
@@ -38,6 +46,8 @@
     },
     "p1s": {
       "display_name": "Bambu Lab P1S",
+      "bed_size_mm": [256, 256],
+      "bed_center_xy_mm": [128, 128],
       "build_volume_mm": [256, 256, 256],
       "dual_nozzle": false,
       "default_nozzle_mm": 0.4,
@@ -46,6 +56,8 @@
     },
     "a1": {
       "display_name": "Bambu Lab A1",
+      "bed_size_mm": [256, 256],
+      "bed_center_xy_mm": [128, 128],
       "build_volume_mm": [256, 256, 256],
       "dual_nozzle": false,
       "default_nozzle_mm": 0.4,
@@ -54,6 +66,8 @@
     },
     "a1_mini": {
       "display_name": "Bambu Lab A1 mini",
+      "bed_size_mm": [180, 180],
+      "bed_center_xy_mm": [90, 90],
       "build_volume_mm": [180, 180, 180],
       "dual_nozzle": false,
       "default_nozzle_mm": 0.4,

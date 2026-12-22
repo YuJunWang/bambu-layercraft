@@ -33,7 +33,7 @@ Make sure [uv](https://docs.astral.sh/uv/) (`uvx`), [Bambu Studio](https://bambu
 2. **6-Stage Print SOP ([SKILL.md](./skills/bambu-print-craft/SKILL.md))**
    Covers hardware intake ([printers.json](./skills/bambu-print-craft/profiles/printers.json) defaults to `h2d`, switchable to `h2s`, `h2c`, `p1s`, `x1c`, `a1`, `a1_mini`), DfAM clearances ([dfam_and_tolerances.md](./skills/bambu-print-craft/references/dfam_and_tolerances.md)), `.3mf` modifier rules ([slicing_and_3mf_audit.md](./skills/bambu-print-craft/references/slicing_and_3mf_audit.md)), and stop-loss test cuts. Always stops for explicit human confirmation before printing.
 3. **Deterministic Audit Scripts (`scripts/`)**
-   Provides `audit_stl.py` (watertightness, `Z = 0` seating, envelope fit) and `audit_3mf.py` (stdlib `.3mf` unpacker catching unsliced files, global fuzzy skin, and PLA/PETG mixing).
+   Provides `audit_stl.py` (watertightness, component count, bed contact area, `Z = 0` seating, envelope fit), `audit_3mf.py` (modifier-aware bounds, `paint_fuzzy_skin` triangle counts, PLA/PETG mixing warnings), and `audit_gcode.py` (critical Z-layer extrusion, bridge angles, and fuzzy-skin layer bands).
 
 ![Code-CAD cutaway verifying 0.30 mm thread clearance, internal cavity, and XY snap-locks before slicing](./assets/spiral_sphere_cutaway.png)
 
@@ -44,6 +44,7 @@ Use `python` on Windows or `python3` on macOS / Linux:
 ```bash
 python3 skills/bambu-print-craft/scripts/audit_stl.py --printer h2d path/to/part.stl
 python3 skills/bambu-print-craft/scripts/audit_3mf.py --printer h2d path/to/plate.3mf
+python3 skills/bambu-print-craft/scripts/audit_gcode.py --check-z 9.0,21.6 path/to/plate-sliced.3mf
 ```
 
 ## License
