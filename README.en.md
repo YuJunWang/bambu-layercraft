@@ -4,10 +4,10 @@
 
 <h1 align="center">LayerCraft</h1>
 
-<p align="center"><strong>Keep trial-and-error in code, not on the build plate.</strong></p>
+<p align="center"><strong>Bambu Studio & Code-CAD 3D Printing Plugin & MCP — Keep trial-and-error in code, not on the build plate.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/YuJunWang/layercraft/actions/workflows/ci.yml"><img src="https://github.com/YuJunWang/layercraft/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/YuJunWang/bambu-layercraft/actions/workflows/ci.yml"><img src="https://github.com/YuJunWang/bambu-layercraft/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/version-0.3.0-00AE42" alt="Version 0.3.0" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
@@ -76,11 +76,11 @@ Install [uv](https://docs.astral.sh/uv/) (`uv` / `uvx`), [Bambu Studio](https://
 1. **Clone into your plugins directory**
    - Windows PowerShell:
      ```powershell
-     git clone https://github.com/YuJunWang/layercraft.git "$env:USERPROFILE\.gemini\config\plugins\layercraft"
+     git clone https://github.com/YuJunWang/bambu-layercraft.git "$env:USERPROFILE\.gemini\config\plugins\layercraft"
      ```
    - macOS / Linux:
      ```bash
-     git clone https://github.com/YuJunWang/layercraft.git ~/.gemini/config/plugins/layercraft
+     git clone https://github.com/YuJunWang/bambu-layercraft.git ~/.gemini/config/plugins/layercraft
      ```
 2. **Refresh Antigravity and start a new chat**
    Ask: `"Sync my Bambu Studio setup and current printer / AMS status."`
@@ -90,7 +90,7 @@ Install [uv](https://docs.astral.sh/uv/) (`uv` / `uvx`), [Bambu Studio](https://
 ### Standalone `layercraft-core` MCP (Claude Code / Cursor / etc.)
 
 ```bash
-uvx --from git+https://github.com/YuJunWang/layercraft.git layercraft-mcp
+uvx --from git+https://github.com/YuJunWang/bambu-layercraft.git layercraft-mcp
 ```
 
 <details>

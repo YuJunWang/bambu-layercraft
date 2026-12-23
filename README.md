@@ -4,10 +4,10 @@
 
 <h1 align="center">LayerCraft</h1>
 
-<p align="center"><strong>把試錯留在程式碼，不留在熱床上。</strong></p>
+<p align="center"><strong>Bambu Studio & Code-CAD 3D 列印雙 MCP 外掛 — 把試錯留在程式碼，不留在熱床上。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/YuJunWang/layercraft/actions/workflows/ci.yml"><img src="https://github.com/YuJunWang/layercraft/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/YuJunWang/bambu-layercraft/actions/workflows/ci.yml"><img src="https://github.com/YuJunWang/bambu-layercraft/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/version-0.3.0-00AE42" alt="Version 0.3.0" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
@@ -76,11 +76,11 @@
 1. **Clone 到 plugins 目錄**
    - Windows PowerShell：
      ```powershell
-     git clone https://github.com/YuJunWang/layercraft.git "$env:USERPROFILE\.gemini\config\plugins\layercraft"
+     git clone https://github.com/YuJunWang/bambu-layercraft.git "$env:USERPROFILE\.gemini\config\plugins\layercraft"
      ```
    - macOS / Linux：
      ```bash
-     git clone https://github.com/YuJunWang/layercraft.git ~/.gemini/config/plugins/layercraft
+     git clone https://github.com/YuJunWang/bambu-layercraft.git ~/.gemini/config/plugins/layercraft
      ```
 2. **重整 Antigravity，開新對話測試**
    輸入：`「同步 Bambu Studio 本機設定與目前印表機 / AMS 料槽狀態」`。
@@ -90,7 +90,7 @@
 ### 單獨使用 `layercraft-core` MCP（Claude Code / Cursor 等）
 
 ```bash
-uvx --from git+https://github.com/YuJunWang/layercraft.git layercraft-mcp
+uvx --from git+https://github.com/YuJunWang/bambu-layercraft.git layercraft-mcp
 ```
 
 <details>
