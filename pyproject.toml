@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "layercraft"
+version = "0.3.0"
+description = "Deterministic Code-CAD audit gates, quick test coupon generator, and surgical .3mf fuzzy-skin MCP server."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Yu-Jun Wang" }]
+dependencies = [
+    "mcp>=1.2.0,<2",
+]
+
+[project.optional-dependencies]
+mesh = [
+    "trimesh>=4.0",
+]
+
+[project.scripts]
+layercraft-mcp = "layercraft_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

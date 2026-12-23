@@ -1,6 +1,10 @@
 {
   "mcpServers": {
-    "bambu-print-craft-studio": {
+    "layercraft-core": {
+      "command": "uv",
+      "args": ["run", "--directory", "${PLUGIN_ROOT}", "layercraft-mcp"]
+    },
+    "layercraft-studio": {
       "command": "uvx",
       "args": ["unofficial-bambu-mcp"]
     }

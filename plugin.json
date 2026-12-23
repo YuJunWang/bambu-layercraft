@@ -1,15 +1,15 @@
 {
-  "name": "bambu-print-craft",
-  "displayName": "Bambu Print Craft",
-  "version": "0.2.0",
-  "description": "Code-CAD to Bambu Studio 3D printing workflow: sync printer/AMS state, run deterministic STL/3MF audits, tune fine .3mf parameters, and gate print handoff safely.",
+  "name": "layercraft",
+  "displayName": "LayerCraft",
+  "version": "0.3.0",
+  "description": "Code-CAD to 3D printing plugin pairing an original 6-tool audit/coupon/fuzzy-skin MCP (layercraft-core) with unofficial-bambu-mcp and a 6-stage SOP.",
   "logo": "assets/logo.svg",
   "author": "Yu-Jun Wang",
-  "homepage": "https://github.com/YuJunWang/bambu-print-craft",
-  "repository": "https://github.com/YuJunWang/bambu-print-craft",
+  "homepage": "https://github.com/YuJunWang/layercraft",
+  "repository": "https://github.com/YuJunWang/layercraft",
   "suggestedPrompts": [
     "同步 Bambu Studio 本機設定與目前印表機 / AMS 料槽狀態",
-    "以 H2D 規格稽核目前專案的 STL 與 .3mf 檔案是否符合免支撐與壁厚規範",
-    "為模型套用高度範圍強化、局部 Fuzzy Skin 遮罩並計算 AMS 配對"
+    "用 layercraft 稽核目前專案的 STL / .3mf 並在未驗證條件時生成測試小單元",
+    "為模型外圈垂壁套用手術級局部 Fuzzy Skin 並驗證切片 G-code 擠出"
   ]
 }

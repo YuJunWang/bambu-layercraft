@@ -1,4 +1,4 @@
-"""Zero-dependency unit tests for bambu-print-craft manifests and audit scripts."""
+"""Zero-dependency unit tests for LayerCraft manifests, audit scripts, coupons, and fuzzy painter."""
 
 from __future__ import annotations
 
@@ -12,8 +12,17 @@ import zipfile
 from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = PLUGIN_ROOT / "skills" / "bambu-print-craft" / "scripts"
-PROFILES_DIR = PLUGIN_ROOT / "skills" / "bambu-print-craft" / "profiles"
+SCRIPTS_DIR = PLUGIN_ROOT / "skills" / "layercraft" / "scripts"
+PROFILES_DIR = PLUGIN_ROOT / "skills" / "layercraft" / "profiles"
+SRC_DIR = PLUGIN_ROOT / "src"
+
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import generate_test_coupon as gen_coupon  # noqa: E402
+from layercraft_mcp.fuzzy_painter import paint_3mf_fuzzy_zone  # noqa: E402
 
 
 def write_box_stl(path: Path, dx: float, dy: float, dz: float) -> None:
@@ -36,7 +45,7 @@ def write_box_stl(path: Path, dx: float, dy: float, dz: float) -> None:
         (0, 4, 7), (0, 7, 3),  # left (-x)
         (1, 2, 6), (1, 6, 5),  # right (+x)
     ]
-    header = b"bambu-print-craft test box".ljust(80, b"\x00")
+    header = b"layercraft test box".ljust(80, b"\x00")
     chunks = [header, struct.pack("<I", len(tris))]
     for a, b, c in tris:
         chunks.append(struct.pack("<3f", 0.0, 0.0, 0.0))
@@ -46,24 +55,24 @@ def write_box_stl(path: Path, dx: float, dy: float, dz: float) -> None:
     path.write_bytes(b"".join(chunks))
 
 
-class TestBambuPrintCraft(unittest.TestCase):
+class TestLayerCraft(unittest.TestCase):
     def test_manifests_valid(self) -> None:
         plugin_json = json.loads((PLUGIN_ROOT / "plugin.json").read_text(encoding="utf-8"))
-        self.assertEqual(plugin_json["name"], "bambu-print-craft")
-        self.assertEqual(plugin_json["version"], "0.2.0")
+        self.assertEqual(plugin_json["name"], "layercraft")
+        self.assertEqual(plugin_json["version"], "0.3.0")
         self.assertNotIn("disabled", plugin_json)
         self.assertTrue((PLUGIN_ROOT / plugin_json["logo"]).is_file())
 
         mcp_json = json.loads((PLUGIN_ROOT / "mcp_config.json").read_text(encoding="utf-8"))
         servers = mcp_json["mcpServers"]
-        self.assertIn("bambu-print-craft-studio", servers)
+        self.assertIn("layercraft-core", servers)
+        self.assertIn("layercraft-studio", servers)
         raw_mcp = (PLUGIN_ROOT / "mcp_config.json").read_text(encoding="utf-8")
         self.assertNotIn("C:\\Users\\", raw_mcp)
         self.assertNotIn("BAMBU_TOKEN", raw_mcp)
 
         printers = json.loads((PROFILES_DIR / "printers.json").read_text(encoding="utf-8"))
         self.assertEqual(printers["default_printer"], "h2d")
-        self.assertIn("h2d", printers["printers"])
         self.assertEqual(printers["printers"]["h2d"]["bed_center_xy_mm"], [175, 160])
 
     def test_audit_stl_pass_and_fail(self) -> None:
@@ -102,6 +111,34 @@ class TestBambuPrintCraft(unittest.TestCase):
             self.assertEqual(res_fail.returncode, 1)
             payload_fail = json.loads(res_fail.stdout)[0]
             self.assertEqual(payload_fail["status"], "FAIL")
+
+    def test_generate_test_coupons_watertight(self) -> None:
+        audit_script = SCRIPTS_DIR / "audit_stl.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            for mode in ("clearance", "texture", "wall-overhang"):
+                stl_p = tmp_dir / f"{mode}.stl"
+                man_p = tmp_dir / f"{mode}.json"
+                gen_res = gen_coupon.generate_coupon(mode=mode, out_path=stl_p, manifest_path=man_p)
+                self.assertTrue(stl_p.is_file())
+                self.assertTrue(man_p.is_file())
+                self.assertEqual(gen_res["z_min_mm"], 0.0)
+                manifest_loaded = json.loads(man_p.read_text(encoding="utf-8"))
+                self.assertEqual(manifest_loaded["mode"], mode)
+
+                res = subprocess.run(
+                    [sys.executable, str(audit_script), "--printer", "h2d", "--json", str(stl_p)],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(res.returncode, 0, msg=f"{mode}: {res.stderr or res.stdout}")
+                payload = json.loads(res.stdout)[0]
+                self.assertEqual(payload["z_min_mm"], 0.0)
+                self.assertGreater(payload["bed_contact_area_mm2"], 100.0)
+                if payload["backend"] == "trimesh":
+                    self.assertTrue(payload["watertight"], msg=f"{mode} not watertight")
+                    self.assertTrue(payload["is_volume"], msg=f"{mode} failed is_volume")
 
     def test_audit_3mf_metadata_and_warnings(self) -> None:
         script = SCRIPTS_DIR / "audit_3mf.py"
@@ -254,6 +291,99 @@ class TestBambuPrintCraft(unittest.TestCase):
             self.assertEqual(obj["painted_fuzzy_triangles"], 2)
             self.assertEqual(obj["fuzzy_skin_overrides"]["fuzzy_skin_thickness"], "0.12")
 
+    def test_paint_3mf_fuzzy_zone(self) -> None:
+        audit_script = SCRIPTS_DIR / "audit_3mf.py"
+        root_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter"
+  xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
+  xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">
+  <resources>
+    <object id="2" type="model">
+      <components>
+        <component p:path="/3D/Objects/object_1.model" objectid="1" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>
+      </components>
+    </object>
+  </resources>
+  <build><item objectid="2"/></build>
+</model>
+"""
+        # 20x20x10 outward box (8 vertical side tris, 4 horizontal top/bot tris)
+        obj_xml = """<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+  <resources>
+    <object id="1" type="model">
+      <mesh>
+        <vertices>
+          <vertex x="0" y="0" z="0"/>
+          <vertex x="20" y="0" z="0"/>
+          <vertex x="20" y="20" z="0"/>
+          <vertex x="0" y="20" z="0"/>
+          <vertex x="0" y="0" z="10"/>
+          <vertex x="20" y="0" z="10"/>
+          <vertex x="20" y="20" z="10"/>
+          <vertex x="0" y="20" z="10"/>
+        </vertices>
+        <triangles>
+          <triangle v1="0" v2="3" v3="2"/>
+          <triangle v1="0" v2="2" v3="1"/>
+          <triangle v1="4" v2="5" v3="6"/>
+          <triangle v1="4" v2="6" v3="7"/>
+          <triangle v1="0" v2="1" v3="5"/>
+          <triangle v1="0" v2="5" v3="4"/>
+          <triangle v1="2" v2="3" v3="7"/>
+          <triangle v1="2" v2="7" v3="6"/>
+          <triangle v1="0" v2="4" v3="7"/>
+          <triangle v1="0" v2="7" v3="3"/>
+          <triangle v1="1" v2="2" v3="6"/>
+          <triangle v1="1" v2="6" v3="5"/>
+        </triangles>
+      </mesh>
+    </object>
+  </resources>
+  <build/>
+</model>
+"""
+        model_settings = """<?xml version="1.0" encoding="UTF-8"?>
+<config>
+  <object id="2">
+    <metadata key="name" value="Box"/>
+    <part id="1" subtype="normal_part"><metadata key="name" value="Box"/></part>
+  </object>
+</config>
+"""
+        project_settings = json.dumps({"printer_model": "Bambu Lab H2D", "fuzzy_skin": "contour"})
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "in.3mf"
+            dst = Path(tmp) / "out.3mf"
+            with zipfile.ZipFile(src, "w") as zf:
+                zf.writestr("3D/3dmodel.model", root_xml)
+                zf.writestr("3D/Objects/object_1.model", obj_xml)
+                zf.writestr("Metadata/model_settings.config", model_settings)
+                zf.writestr("Metadata/project_settings.config", project_settings)
+
+            res_paint = paint_3mf_fuzzy_zone(
+                input_path=src,
+                output_path=dst,
+                z_min_mm=0.0,
+                z_max_mm=10.0,
+                point_distance_mm=0.35,
+                thickness_mm=0.14,
+            )
+            self.assertEqual(res_paint["global_fuzzy_skin"], "none")
+            self.assertEqual(res_paint["total_painted_triangles"], 8)
+
+            res_audit = subprocess.run(
+                [sys.executable, str(audit_script), "--printer", "h2d", "--json", str(dst)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_audit.returncode, 0, msg=res_audit.stderr or res_audit.stdout)
+            payload = json.loads(res_audit.stdout)[0]
+            self.assertEqual(payload["metadata"]["project_settings"]["fuzzy_skin"], "none")
+            self.assertEqual(payload["objects"][0]["painted_fuzzy_triangles"], 8)
+            self.assertEqual(payload["objects"][0]["fuzzy_skin_overrides"]["fuzzy_skin_point_distance"], "0.35")
+
     def test_audit_gcode_on_sliced_3mf(self) -> None:
         script = SCRIPTS_DIR / "audit_gcode.py"
         gcode_lines = [
@@ -268,7 +398,7 @@ class TestBambuPrintCraft(unittest.TestCase):
             "; Z_HEIGHT: 0.36",
             "; FEATURE: Bridge",
             "G1 X10.0 Y10.0 E0",
-            "G1 X13.420 Y19.397 E0.4",  # ~70 deg bridge
+            "G1 X13.420 Y19.397 E0.4",
             "; FEATURE: Ironing",
             "G1 X11.0 Y10.0 E0.05",
             "; FEATURE: Outer wall",

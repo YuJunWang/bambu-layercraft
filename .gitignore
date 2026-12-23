@@ -6,6 +6,10 @@ __pycache__/
 .pytest_cache/
 .venv/
 *.pyc
+build/
+dist/
+*.egg-info/
+uv.lock
 scratch/
 tmp/
 *draft*.md

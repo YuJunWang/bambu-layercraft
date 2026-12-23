@@ -1,14 +1,14 @@
 <p align="center">
-  <img src="./assets/logo.svg" width="72" alt="Bambu Print Craft logo" />
+  <img src="./assets/logo.svg" width="72" alt="LayerCraft logo" />
 </p>
 
-<h1 align="center">Bambu Print Craft</h1>
+<h1 align="center">LayerCraft</h1>
 
 <p align="center"><strong>Keep trial-and-error in code, not on the build plate.</strong></p>
 
 <p align="center">
-  <a href="https://github.com/YuJunWang/bambu-print-craft/actions/workflows/ci.yml"><img src="https://github.com/YuJunWang/bambu-print-craft/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/version-0.2.0-00AE42" alt="Version 0.2.0" />
+  <a href="https://github.com/YuJunWang/layercraft/actions/workflows/ci.yml"><img src="https://github.com/YuJunWang/layercraft/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/version-0.3.0-00AE42" alt="Version 0.3.0" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" /></a>
 </p>
 
@@ -22,65 +22,76 @@
 
 ---
 
-## Why This Exists
+## Why LayerCraft?
 
 Most wasted filament in Code-CAD printing comes from the same small traps:
 
 - Turning fuzzy skin on globally and chewing up a `0.30 mm` thread clearance.
 - Thin blades or snap tips getting silently dropped during slicing.
-- Redoing height-range reinforcement, local textures, and AMS checks after every revision.
+- Starting a 10-hour plate with an untested spool, recess depth, or texture combo.
 
-`bambu-print-craft` pairs [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp) with a **6-stage print SOP** and **3 deterministic Python gates**. Your agent syncs local hardware, audits geometry and sliced G-code, tunes fine `.3mf` overrides, and always stops for your approval before printing.
-
----
-
-## What You Can Ask
-
-- "Sync my Bambu Studio presets and show what is loaded in the AMS right now."
-- "Audit this STL for the H2D, confirm it sits at `Z = 0`, and reinforce the bottom `6 mm` with 4 walls."
-- "Paint fine fuzzy skin on the outer wall only—avoiding the `45°` chamfer and threads—then confirm `Z = 21.6 mm` actually extrudes."
+**LayerCraft** pairs an original 6-tool Python MCP server (`layercraft-core`) side-by-side with [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp) and a 6-stage manufacturing SOP. Your agent audits everything deterministically and stops for your approval before printing.
 
 ---
 
-## 3 Deterministic Gates
+## Dual-MCP Architecture
 
-Scripts check the numbers before and after slicing instead of letting an LLM guess.
+| MCP Server | Role |
+| :--- | :--- |
+| **`layercraft-core`** (original, 6 tools) | `layercraft_list_printers`, `layercraft_audit_stl`, `layercraft_audit_3mf`, `layercraft_audit_gcode`, `layercraft_generate_test_coupon`, `layercraft_paint_fuzzy_zone` |
+| **`layercraft-studio`** (upstream dependency) | Powered by [unofficial-bambu-mcp](https://github.com/danielefinocchiaro/unofficial-bambu-mcp) (MIT) — handles Bambu Studio `.3mf` editing, slicing, calibration towers, presets, and printer/AMS sync |
 
-| Gate | Script | What It Catches |
+---
+
+## 3 Gates + Risk-Triggered Test Coupons
+
+Scripts verify the numbers before and after slicing instead of letting an LLM guess.
+
+| Gate | Tool / Script | What It Catches |
 | :--- | :--- | :--- |
-| **Mesh** | [audit_stl.py](./skills/bambu-print-craft/scripts/audit_stl.py) | Non-manifold edges, stray bodies, tiny bed contact on tall parts, `Z ≠ 0`, oversized parts |
-| **Project** | [audit_3mf.py](./skills/bambu-print-craft/scripts/audit_3mf.py) | Modifier-excluded real bounds, `paint_fuzzy_skin` triangle counts, PLA/PETG mixing |
-| **Toolpath** | [audit_gcode.py](./skills/bambu-print-craft/scripts/audit_gcode.py) | Temp peaks, missing extrusion at critical Z layers, bridge angles, fuzzy-skin layer bands |
+| **Mesh** | `layercraft_audit_stl` / [audit_stl.py](./skills/layercraft/scripts/audit_stl.py) | Non-manifold edges, stray bodies, tiny bed contact on tall parts, `Z ≠ 0`, oversized parts |
+| **Project** | `layercraft_audit_3mf` / [audit_3mf.py](./skills/layercraft/scripts/audit_3mf.py) | Modifier-excluded real bounds, `paint_fuzzy_skin` triangle counts, PLA/PETG mixing |
+| **Toolpath** | `layercraft_audit_gcode` / [audit_gcode.py](./skills/layercraft/scripts/audit_gcode.py) | Temp peaks, missing extrusion at critical Z layers, bridge angles, fuzzy-skin layer bands |
+| **Coupons** | `layercraft_generate_test_coupon` / [generate_test_coupon.py](./skills/layercraft/scripts/generate_test_coupon.py) | Watertight **`clearance`** ladder, **`texture`** 4-cell swatch, and **`wall-overhang`** fin + bridge coupons |
+
+When an unverified condition appears (new filament fit, untested texture/recess depth, thin backlit walls, overhangs, or prints `> 4–6 h`), your agent follows [test_coupons.md](./skills/layercraft/references/test_coupons.md) and asks whether to put a `15–25 min` coupon on **Plate 2** first. Pure filament calibration delegates to upstream `make_flow_test`, `make_pa_tower`, and `make_vfa_test`.
 
 ![Code-CAD cutaway verifying 0.30 mm thread clearance, internal cavity, and XY snap-locks before slicing](./assets/spiral_sphere_cutaway.png)
 
 <p align="center"><em>Cutaway checks lock down 0.30 mm thread gaps, internal cavities, and XY snap-locks before a single gram gets extruded.</em></p>
 
-Loaded on demand by [SKILL.md](./skills/bambu-print-craft/SKILL.md):
-
-- **Printer envelopes** → [printers.json](./skills/bambu-print-craft/profiles/printers.json) (defaults to `h2d` with bed center & dual-nozzle zone; switchable to `h2s`, `h2c`, `p1s`, `x1c`, `a1`, `a1_mini`)
-- **Clearances & grain rules** → [dfam_and_tolerances.md](./skills/bambu-print-craft/references/dfam_and_tolerances.md) (`44°` self-supporting threads, dual-depth engraving, stop-loss test cuts)
-- **Fine slicer recipes** → [slicing_and_3mf_audit.md](./skills/bambu-print-craft/references/slicing_and_3mf_audit.md) (surgical per-triangle fuzzy skin, single-color multi-texture slabs, MCP workarounds)
+Playbooks loaded on demand by [SKILL.md](./skills/layercraft/SKILL.md):
+- [printers.json](./skills/layercraft/profiles/printers.json) — defaults to `h2d` (bed center & dual-nozzle zone); switchable to `h2s`, `h2c`, `p1s`, `x1c`, `a1`, `a1_mini`
+- [dfam_and_tolerances.md](./skills/layercraft/references/dfam_and_tolerances.md) — `44°` self-supporting threads, dual-depth engraving, datum cubes, cooling
+- [slicing_and_3mf_audit.md](./skills/layercraft/references/slicing_and_3mf_audit.md) — surgical per-triangle fuzzy skin, multi-texture `modifier_part` recipes, MCP workarounds
 
 ---
 
 ## Quick Start
 
-Install [uv](https://docs.astral.sh/uv/) (`uvx`), [Bambu Studio](https://bambulab.com/en/download/studio), and Python 3.10+ first:
+Install [uv](https://docs.astral.sh/uv/) (`uv` / `uvx`), [Bambu Studio](https://bambulab.com/en/download/studio), and Python 3.10+:
 
-1. **Clone into your Antigravity plugins directory**
+### Antigravity Plugin (Dual MCP + Skill)
+
+1. **Clone into your plugins directory**
    - Windows PowerShell:
      ```powershell
-     git clone https://github.com/YuJunWang/bambu-print-craft.git "$env:USERPROFILE\.gemini\config\plugins\bambu-print-craft"
+     git clone https://github.com/YuJunWang/layercraft.git "$env:USERPROFILE\.gemini\config\plugins\layercraft"
      ```
    - macOS / Linux:
      ```bash
-     git clone https://github.com/YuJunWang/bambu-print-craft.git ~/.gemini/config/plugins/bambu-print-craft
+     git clone https://github.com/YuJunWang/layercraft.git ~/.gemini/config/plugins/layercraft
      ```
-2. **Refresh Antigravity and run your first prompt**
-   Open a new chat and ask: `"Sync my Bambu Studio setup and current printer / AMS status."`
+2. **Refresh Antigravity and start a new chat**
+   Ask: `"Sync my Bambu Studio setup and current printer / AMS status."`
 
-> **Context tip:** Toggle `bambu-print-craft` off in **Customizations / Plugins** when not printing to unload all 90 MCP tools immediately. On Windows, if `uvx` is missing from `PATH`, point `mcp_config.json` locally to `uvx.exe` without committing the path.
+> **Context tip:** Toggle `LayerCraft` off in **Customizations / Plugins** when not printing to unload both MCP servers (96 tools) immediately.
+
+### Standalone `layercraft-core` MCP (Claude Code / Cursor / etc.)
+
+```bash
+uvx --from git+https://github.com/YuJunWang/layercraft.git layercraft-mcp
+```
 
 <details>
 <summary><strong>Run standalone CLI checks without AI</strong></summary>
@@ -88,13 +99,14 @@ Install [uv](https://docs.astral.sh/uv/) (`uvx`), [Bambu Studio](https://bambula
 Use `python` on Windows or `python3` on macOS / Linux:
 
 ```bash
-python3 skills/bambu-print-craft/scripts/audit_stl.py --printer h2d --expect-single-body path/to/part.stl
-python3 skills/bambu-print-craft/scripts/audit_3mf.py --printer h2d path/to/plate.3mf
-python3 skills/bambu-print-craft/scripts/audit_gcode.py --check-z 9.0,21.6 path/to/plate-sliced.3mf
+python3 skills/layercraft/scripts/audit_stl.py --printer h2d --expect-single-body path/to/part.stl
+python3 skills/layercraft/scripts/audit_3mf.py --printer h2d path/to/plate.3mf
+python3 skills/layercraft/scripts/audit_gcode.py --check-z 9.0,21.6 path/to/plate-sliced.3mf
+python3 skills/layercraft/scripts/generate_test_coupon.py --mode clearance --out clearance.stl --manifest clearance.json
 ```
 
 </details>
 
 ---
 
-<sub>Unofficial community plugin. Not affiliated with Bambu Lab. Zero credentials and no proprietary profiles. Licensed under the <a href="./LICENSE">MIT License</a>.</sub>
+<sub>Unofficial community plugin, not affiliated with Bambu Lab. Slicing integration powered by <a href="https://github.com/danielefinocchiaro/unofficial-bambu-mcp">unofficial-bambu-mcp</a> (MIT). Ships zero credentials and no proprietary profiles. <a href="./LICENSE">MIT License</a>.</sub>
