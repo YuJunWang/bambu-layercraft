@@ -22,6 +22,7 @@ import audit_3mf as _audit_3mf  # noqa: E402
 import audit_gcode as _audit_gcode  # noqa: E402
 import audit_stl as _audit_stl  # noqa: E402
 import generate_test_coupon as _gen_coupon  # noqa: E402
+import inspect_3mf as _inspect_3mf  # noqa: E402
 
 mcp = FastMCP("layercraft_mcp")
 
@@ -67,6 +68,16 @@ def layercraft_audit_3mf(
     printer_id, profile = _audit_3mf.load_printer_profile(printer)
     results = [_audit_3mf.audit_3mf(Path(p), printer_id, profile) for p in three_mf_paths]
     return json.dumps(results, indent=2, ensure_ascii=False)
+
+
+@mcp.tool(annotations={"readOnlyHint": True})
+def layercraft_inspect_3mf_geometry(
+    three_mf_path: str,
+    z_band_mm: float = 20.0,
+) -> str:
+    """Inspect existing .3mf printable objects for watertightness, component splits, bed contact area, and Z-band >45°/>60° overhangs."""
+    result = _inspect_3mf.inspect_3mf(Path(three_mf_path), z_band_mm=z_band_mm)
+    return json.dumps(result, indent=2, ensure_ascii=False)
 
 
 @mcp.tool(annotations={"readOnlyHint": True})

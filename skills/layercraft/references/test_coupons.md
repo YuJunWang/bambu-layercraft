@@ -10,6 +10,7 @@ Use this matrix in **Stage 4** (after slicing, before Stage 5 human preflight ap
 | **Surface texture / shallow engraving / localized fuzzy skin** | `generate_test_coupon.py --mode texture` (default depths: `0.32, 0.48, 0.64, 0.48 mm`) | `20–25 min` / `~7 g` | Compare `Ironing`, `Concentric`, `Dense Hilbert`, `Octagram`, recess crispness, and outer fuzzy wall |
 | **Thin backlit walls / `40°–50°` overhangs / bridge span** | `generate_test_coupon.py --mode wall-overhang` (default walls: `0.88, 1.20, 1.65, 2.20 mm`) | `15–20 min` / `~6 g` | Light diffusion, dual-wall rigidity, overhang limit, and `10 mm` bridge sag |
 | **Unique curved mechanism or long print (`> 4–6 h`)** | Cut a local section of the source model with `cut_object` (e.g., `Z = 0–16 mm` collar/thread slice) | `20–40 min` / `8–18 g` | Actual latch feel, thread lead-in, and seam finish on the real geometry |
+| **Airtight `2.0°` Morse taper / swappable socket fit** | Print 1 mouthpiece/spigot + short socket stub (`cut_object`) | `~20 min` / `~15 g` | Press-fit seating depth, air seal, and lip/grip feel before full multi-hour kit |
 | **Pure filament calibration (flow / PA / VFA)** | Delegate to `unofficial-bambu-mcp`: `make_flow_test`, `make_pa_tower`, `make_vfa_test` | Varies | Extrusion multiplier, pressure advance, and ringing speeds |
 
 ## 2. Prompt Pattern (Keep It Brief & Optional)

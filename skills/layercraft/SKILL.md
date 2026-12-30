@@ -10,7 +10,7 @@ description: >-
 # LayerCraft
 
 Dual-MCP workflow bridging Code-CAD (`trimesh`, `manifold3d`, `build123d`, or any STL/3MF output) with Bambu Studio and Bambu Lab printers:
-- **`layercraft-core`** (original MCP): `layercraft_list_printers`, `layercraft_audit_stl`, `layercraft_audit_3mf`, `layercraft_audit_gcode`, `layercraft_generate_test_coupon`, `layercraft_paint_fuzzy_zone`.
+- **`layercraft-core`** (original MCP): `layercraft_list_printers`, `layercraft_audit_stl`, `layercraft_audit_3mf`, `layercraft_inspect_3mf_geometry`, `layercraft_audit_gcode`, `layercraft_generate_test_coupon`, `layercraft_paint_fuzzy_zone`.
 - **`layercraft-studio`** (`unofficial-bambu-mcp`, MIT): Bambu Studio `.3mf` editing, slicing, presets, calibration towers, and printer status.
 
 ## Resources & Scripts
@@ -19,7 +19,7 @@ Dual-MCP workflow bridging Code-CAD (`trimesh`, `manifold3d`, `build123d`, or an
 - **DfAM & Tolerances**: [dfam_and_tolerances.md](./references/dfam_and_tolerances.md)
 - **Slicing & 3MF Audit Rules**: [slicing_and_3mf_audit.md](./references/slicing_and_3mf_audit.md)
 - **Test Coupon Trigger Guide**: [test_coupons.md](./references/test_coupons.md)
-- **CLI Fallbacks**: [audit_stl.py](./scripts/audit_stl.py), [audit_3mf.py](./scripts/audit_3mf.py), [audit_gcode.py](./scripts/audit_gcode.py), [generate_test_coupon.py](./scripts/generate_test_coupon.py) (use `python` on Windows, `python3` on macOS/Linux).
+- **CLI Fallbacks**: [audit_stl.py](./scripts/audit_stl.py), [audit_3mf.py](./scripts/audit_3mf.py), [inspect_3mf.py](./scripts/inspect_3mf.py), [audit_gcode.py](./scripts/audit_gcode.py), [generate_test_coupon.py](./scripts/generate_test_coupon.py) (use `python` on Windows, `python3` on macOS/Linux).
 
 ## 6-Stage Manufacturing SOP
 
@@ -30,8 +30,9 @@ Dual-MCP workflow bridging Code-CAD (`trimesh`, `manifold3d`, `build123d`, or an
 
 ### Stage 2: Deterministic Geometry Gate
 1. If the project has tests (e.g., `pytest`), run them first.
-2. Call `layercraft_audit_stl` (or run `audit_stl.py --printer h2d`; add `--expect-single-body` after booleans and `--min-bed-area 180` for tall narrow parts).
-3. Require `watertight == True`, `is_volume == True`, `Z_min ≈ 0`, and fit within the target envelope. Fix defects in CAD—never mask broken meshes in the slicer.
+2. When modifying an existing or downloaded `.3mf`, run `layercraft_inspect_3mf_geometry` first to audit watertightness, part splits, bed contact area, and Z-band `> 45° / > 60°` overhang hotspots before doing mesh surgery.
+3. Call `layercraft_audit_stl` (or run `audit_stl.py --printer h2d`; add `--expect-single-body` after booleans and `--min-bed-area 180` for tall narrow parts).
+4. Require `watertight == True`, `is_volume == True`, `Z_min ≈ 0`, and fit within the target envelope. Fix defects in CAD—never mask broken meshes in the slicer.
 
 ### Stage 3: Two-Layer Parameter Tuning
 1. **Geometry / Fit Layer (Code-CAD config)**: Adjust wall thickness (`>= 0.88 mm` for `0.4 mm` nozzle), clearances (`0.25–0.45 mm`), engraving depths, or orientation in the generator (exporting `*_manifest.json` when downstream scripts need zone bounds) and re-run Stage 2.

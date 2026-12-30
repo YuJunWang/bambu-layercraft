@@ -93,6 +93,38 @@ def parse_stl_stdlib(path: Path) -> dict[str, Any]:
     }
 
 
+def _count_components(faces: Any) -> int:
+    """Zero-dependency union-find connected-component counter over triangle vertex indices."""
+    parent: dict[int, int] = {}
+
+    def find(x: int) -> int:
+        root = x
+        while parent.get(root, root) != root:
+            root = parent[root]
+        while parent.get(x, x) != root:
+            nxt = parent[x]
+            parent[x] = root
+            x = nxt
+        return root
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    for tri in faces:
+        a, b, c = int(tri[0]), int(tri[1]), int(tri[2])
+        if a not in parent:
+            parent[a] = a
+        if b not in parent:
+            parent[b] = b
+        if c not in parent:
+            parent[c] = c
+        union(a, b)
+        union(b, c)
+    return len({find(v) for v in parent})
+
+
 def inspect_stl(path: Path) -> dict[str, Any]:
     try:
         import trimesh  # type: ignore
@@ -109,7 +141,10 @@ def inspect_stl(path: Path) -> dict[str, Any]:
         z_min = float(bounds[0][2])
         bottom_mask = (mesh.triangles_center[:, 2] <= z_min + 0.05) & (mesh.face_normals[:, 2] < -0.95)
         bed_area = float(mesh.area_faces[bottom_mask].sum())
-        components = int(len(mesh.split(only_watertight=False)))
+        try:
+            components = int(len(mesh.split(only_watertight=False)))
+        except (ImportError, ModuleNotFoundError):
+            components = _count_components(mesh.faces)
         return {
             "backend": "trimesh",
             "faces": int(len(mesh.faces)),

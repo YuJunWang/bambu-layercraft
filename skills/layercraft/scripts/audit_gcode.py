@@ -24,9 +24,16 @@ RE_Z = re.compile(r"\bZ([-\d.]+)")
 RE_E = re.compile(r"\bE([+-]?(?:\d+\.?\d*|\.\d+))")
 
 
-def _angle_diff_deg(a: float, b: float) -> float:
-    d = abs(a - b) % 360.0
-    return 360.0 - d if d > 180.0 else d
+def _signed_angle_diff_deg(a: float, b: float) -> float:
+    """Signed shortest angle difference (a - b) in (-180, 180]."""
+    return ((a - b + 180.0) % 360.0) - 180.0
+
+
+def _z_range(layers: set[int], layer_z: dict[int, float]) -> list[float] | None:
+    vals = [layer_z[lyr] for lyr in sorted(layers) if lyr in layer_z]
+    if not vals:
+        return None
+    return [round(min(vals), 3), round(max(vals), 3)]
 
 
 def analyze_gcode_text(gc_text: str, check_z: list[float]) -> dict[str, Any]:
@@ -36,6 +43,8 @@ def analyze_gcode_text(gc_text: str, check_z: list[float]) -> dict[str, Any]:
     layer_ext_segs: Counter[int] = Counter()
     layer_features: dict[int, set[str]] = {}
     layer_jitter: Counter[int] = Counter()
+    support_layers: set[int] = set()
+    support_interface_layers: set[int] = set()
 
     nozzle_max = 0.0
     bed_max = 0.0
@@ -44,6 +53,7 @@ def analyze_gcode_text(gc_text: str, check_z: list[float]) -> dict[str, Any]:
     cur_feat = ""
     last_xy: tuple[float, float] | None = None
     prev_outer_angle: float | None = None
+    prev_outer_turn_sign = 0
     prev_outer_layer = -1
 
     for raw_line in gc_text.splitlines():
@@ -57,12 +67,14 @@ def analyze_gcode_text(gc_text: str, check_z: list[float]) -> dict[str, Any]:
                 cur_layer = int(ml.group(1))
                 total_layers = max(total_layers, int(ml.group(2)), cur_layer)
                 prev_outer_angle = None
+                prev_outer_turn_sign = 0
                 continue
             mc = RE_CURA_LAYER.match(line)
             if mc:
                 cur_layer = int(mc.group(1)) + 1
                 total_layers = max(total_layers, cur_layer)
                 prev_outer_angle = None
+                prev_outer_turn_sign = 0
                 continue
             mz = RE_Z_HEADER.match(line)
             if mz and cur_layer > 0:
@@ -74,8 +86,13 @@ def analyze_gcode_text(gc_text: str, check_z: list[float]) -> dict[str, Any]:
                 features[cur_feat] += 1
                 if cur_layer > 0:
                     layer_features.setdefault(cur_layer, set()).add(cur_feat)
+                    if cur_feat == "Support":
+                        support_layers.add(cur_layer)
+                    elif cur_feat == "Support interface":
+                        support_interface_layers.add(cur_layer)
                 if cur_feat != "Outer wall":
                     prev_outer_angle = None
+                    prev_outer_turn_sign = 0
             continue
 
         code_part = line.split(";", 1)[0].strip()
@@ -118,18 +135,26 @@ def analyze_gcode_text(gc_text: str, check_z: list[float]) -> dict[str, Any]:
                         if cur_feat == "Outer wall" and 0.12 <= seg_len <= 0.85:
                             ang_full = math.degrees(math.atan2(dy, dx))
                             if prev_outer_layer == cur_layer and prev_outer_angle is not None:
-                                if _angle_diff_deg(ang_full, prev_outer_angle) > 18.0:
+                                signed_diff = _signed_angle_diff_deg(ang_full, prev_outer_angle)
+                                if abs(signed_diff) > 15.0 and prev_outer_turn_sign != 0 and (signed_diff * prev_outer_turn_sign) < 0:
                                     layer_jitter[cur_layer] += 1
+                                if abs(signed_diff) > 5.0:
+                                    prev_outer_turn_sign = 1 if signed_diff > 0 else -1
+                            else:
+                                prev_outer_turn_sign = 0
                             prev_outer_angle = ang_full
                             prev_outer_layer = cur_layer
                         elif cur_feat == "Outer wall":
                             prev_outer_angle = math.degrees(math.atan2(dy, dx))
+                            prev_outer_turn_sign = 0
                             prev_outer_layer = cur_layer
                 elif not extruding:
                     prev_outer_angle = None
+                    prev_outer_turn_sign = 0
                 last_xy = (nx, ny)
             elif not extruding:
                 prev_outer_angle = None
+                prev_outer_turn_sign = 0
 
     fuzzy_layers = sorted(lyr for lyr, cnt in layer_jitter.items() if cnt >= 12)
     fuzzy_z_range = None
@@ -137,6 +162,9 @@ def analyze_gcode_text(gc_text: str, check_z: list[float]) -> dict[str, Any]:
         fz_vals = [layer_z[lyr] for lyr in fuzzy_layers if lyr in layer_z]
         if fz_vals:
             fuzzy_z_range = [round(min(fz_vals), 3), round(max(fz_vals), 3)]
+
+    support_z_range = _z_range(support_layers, layer_z)
+    support_iface_z_range = _z_range(support_interface_layers, layer_z)
 
     checked_results: list[dict[str, Any]] = []
     errors: list[str] = []
@@ -182,6 +210,9 @@ def analyze_gcode_text(gc_text: str, check_z: list[float]) -> dict[str, Any]:
         "bridge_angles_deg": {str(k): v for k, v in sorted(bridge_angles.items())},
         "fuzzy_skin_layers": fuzzy_layers,
         "fuzzy_skin_z_range_mm": fuzzy_z_range,
+        "support_layer_count": len(support_layers),
+        "support_z_range_mm": support_z_range,
+        "support_interface_z_range_mm": support_iface_z_range,
         "checked_z": checked_results,
         "errors": errors,
     }
@@ -256,6 +287,7 @@ def main() -> int:
                     f"  {p['plate']}: layers={p['total_layers']} | z_max={p['z_max_mm']} mm | "
                     f"temps={p['temp_peaks_c']} | fuzzy_layers={len(p['fuzzy_skin_layers'])}"
                     + (f" ({p['fuzzy_skin_z_range_mm']} mm)" if p["fuzzy_skin_z_range_mm"] else "")
+                    + (f" | support_z={p['support_z_range_mm']} mm ({p['support_layer_count']} layers)" if p["support_z_range_mm"] else "")
                 )
                 if p["bridge_angles_deg"]:
                     top_b = sorted(p["bridge_angles_deg"].items(), key=lambda kv: -kv[1])[:4]
