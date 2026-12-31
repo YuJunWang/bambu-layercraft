@@ -6,6 +6,7 @@ Distilled from real-world Code-CAD projects (`numpy` + `trimesh` + `manifold3d`)
 - Lock target printer build volume, bed center (`bed_center_xy_mm`), and nozzle diameter first (default `0.4 mm` nozzle).
 - **Minimum Dual-Wall Floor**: Keep structural/optical thin walls `>= 0.88–0.90 mm` for a `0.4 mm` nozzle to ensure at least 2 continuous perimeters and avoid single-wall pinholes.
 - Measure physical COTS hardware (sockets, bolts, `1.75 mm` filament axle pins) before locking CAD dimensions.
+- **Fine-Step Internal Reverse-Engineering Before Functional Redesign**: Before modifying an existing functional `.3mf`/STL (acoustic, fluidic, or compliant mechanisms), slice the reference mesh at `1–2 mm` Z intervals to measure actual internal bore diameters, throat bottlenecks, wall thicknesses, and total path length—never overwrite working internal geometry with textbook standard dimensions based on coarse single-layer checks.
 
 ## 2. Support-Free Geometry First
 - Design overhangs, internal domes, and embossed reliefs at `>= 45°` from horizontal (e.g., `45°` gothic domes, `49°` relief bevels).
@@ -16,6 +17,7 @@ Distilled from real-world Code-CAD projects (`numpy` + `trimesh` + `manifold3d`)
 - **Trapezoidal threads (radial clearance)**: `0.30–0.35 mm` single-side clearance (`M8` coarse hardware `0.30 mm`, large container threads `0.30–0.35 mm`).
 - **Sliding / dovetail / PETG press-fit**: `0.25–0.45 mm` single-side clearance depending on friction target (`0.25 mm` snug PETG dovetail, `0.45 mm` easy slip fit).
 - **Self-Compensating `2.0°` Morse Taper Press-Fit**: For glue-free airtight tubes or swappable mouthpieces (`L = 13 mm`, `tan 2° ≈ 0.0349`), size the male root `+0.10 mm` larger than the female entry radius so joints lock airtight across `7.8–12.4 mm` engagement despite `±0.08 mm` FDM tolerance drift.
+- **FDM Press-Fit Airtightness Guardrail**: Mechanical lock on dry-fit FDM Morse tapers does not guarantee zero micro-leakage across layer ridges. Minimize modular joint count on acoustic/fluidic ducts, apply a thin film of petroleum jelly / slide grease during test assembly, and bond/seal once verified.
 - **Deterministic Interference Check**: Verify `0.00 mm³` boolean intersection across assembly and rotation sweep angles, and positive engagement volume on snap detents / hard-stops.
 
 ## 4. XY Layer-Grain Mechanics
